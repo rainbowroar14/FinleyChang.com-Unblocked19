@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Salt Salt</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: monospace;
+      color: #fff;
+      user-select: none;
+      touch-action: none;
+    }
+    h1 {
+      font-size: 14px;
+      letter-spacing: 4px;
+      margin-bottom: 8px;
+      color: #8fdf7a;
+    }
+    #wrap {
+      position: relative;
+      border: 4px solid #4a7a3a;
+      box-shadow: 0 0 0 2px #1a3015, 0 8px 24px rgba(0,0,0,0.5);
+      line-height: 0;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: crosshair;
+    }
+    #game-ui {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: calc(10px * var(--game-scale, 1));
+      font-weight: bold;
+      -webkit-font-smoothing: none;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    #game-ui span {
+      position: absolute;
+      bottom: 5%;
+      text-shadow: 1px 1px 0 #1a3015;
+    }
+    #ui-speed { left: 2%; color: #a8d8a0; }
+    #ui-px { left: 50%; transform: translateX(-50%); color: #c8e8b0; }
+    #ui-level { right: 2%; color: #fff; }
+    #ui-edit {
+      left: 2%;
+      top: 3%;
+      bottom: auto;
+      color: #9ad0ff;
+    }
+    #ui-pause {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: calc(14px * var(--game-scale, 1));
+      color: #f6ad55;
+    }
+    #ui-pause.show { display: flex; }
+    #ui-pause small {
+      font-size: calc(8px * var(--game-scale, 1));
+      color: #fff;
+    }
+    p.hint {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #6a9a5a;
+      text-align: center;
+      max-width: 420px;
+      line-height: 1.5;
+    }
+    #win-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 10;
+    }
+    #win-overlay.show { display: flex; }
+    #win-overlay h2 {
+      font-size: 20px;
+      color: #b8ff9a;
+      letter-spacing: 3px;
+    }
+    #win-overlay button {
+      font-family: monospace;
+      font-size: 14px;
+      padding: 10px 24px;
+      background: #3d7a2d;
+      color: #fff;
+      border: 2px solid #6abf4a;
+      cursor: pointer;
+    }
+    #win-overlay button:hover { background: #4d9a3d; }
+    #controls {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 440px;
+    }
+    #controls button {
+      font-family: monospace;
+      font-size: 12px;
+      padding: 8px 14px;
+      background: #3d7a2d;
+      color: #fff;
+      border: 2px solid #6abf4a;
+      cursor: pointer;
+    }
+    #controls button:hover:not(:disabled) { background: #4d9a3d; }
+    #controls button.active {
+      background: #6abf4a;
+      border-color: #b8ff9a;
+      color: #1a3015;
+    }
+    #controls button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    #creator-tools {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 440px;
+      margin-top: 8px;
+    }
+    #creator-tools button {
+      font-family: monospace;
+      font-size: 12px;
+      padding: 8px 14px;
+      background: #2a4a6a;
+      color: #fff;
+      border: 2px solid #5a8abf;
+      cursor: pointer;
+    }
+    #creator-tools button:hover { background: #3a5a7a; }
+    #creator-tools button.active {
+      background: #5a8abf;
+      border-color: #9ad0ff;
+      color: #0a1a28;
+    }
+    #audio-panel {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #8fdf7a;
+      max-width: 440px;
+      width: 100%;
+      padding: 0 8px;
+    }
+    #audio-panel input[type="range"] {
+      flex: 1;
+      accent-color: #6abf4a;
+      cursor: pointer;
+    }
+    #music-volume-label {
+      min-width: 42px;
+      text-align: right;
+      color: #a8d8a0;
+    }
+  </style>
+</head>
+<body>
+  <h1>SALT SALT</h1>
+  <div id="wrap">
+    <canvas id="game" width="800" height="600"></canvas>
+    <div id="game-ui">
+      <span id="ui-speed">1x</span>
+      <span id="ui-px">200 px</span>
+      <span id="ui-level">level 1</span>
+      <span id="ui-edit" style="display:none">edit mode</span>
+      <div id="ui-pause">
+        <span>PAUSED</span>
+        <small>space to resume</small>
+      </div>
+    </div>
+  </div>
+  <div id="controls">
+    <button id="prev-level-btn" type="button">← Back</button>
+    <button id="next-level-btn" type="button">Next →</button>
+    <button id="reset-btn" type="button">Reset</button>
+    <button id="pause-btn" type="button">Pause</button>
+    <button class="speed-btn" type="button" data-speed="0.5">0.5×</button>
+    <button class="speed-btn active" type="button" data-speed="1">1×</button>
+    <button class="speed-btn" type="button" data-speed="2">2×</button>
+    <button id="gravity-btn" type="button" style="display:none">Flip Gravity</button>
+    <button id="creator-btn" type="button">Creator</button>
+  </div>
+  <div id="creator-tools">
+    <button class="ctool active" type="button" data-tool="wall">Draw Wall</button>
+    <button class="ctool" type="button" data-tool="cup">Place Cup</button>
+    <button class="ctool" type="button" data-tool="play">Play Test</button>
+    <button id="creator-clear" type="button">Clear All</button>
+  </div>
+  <div id="audio-panel">
+    <label for="music-volume">Music</label>
+    <input id="music-volume" type="range" min="0" max="500" value="100">
+    <span id="music-volume-label">100%</span>
+  </div>
+  <p class="hint" id="hint">Draw lines with your cursor to guide salt into the cup. Collect 100 in each cup to beat a level.</p>
+
+  <audio id="bg-music" src="music.mp3" loop autoplay playsinline preload="auto"></audio>
+
+  <div id="win-overlay">
+    <h2>YOU WIN!</h2>
+    <p style="color:#8fdf7a;font-size:12px;">All 6 levels complete.</p>
+    <button id="restart-btn">Play Again</button>
+  </div>
+
+  <script>
+    const W = 400, H = 300;
+    const PIXEL_SCALE = 2;
+    const CAN_WEB_MUSIC_BOOST = location.protocol === 'http:' || location.protocol === 'https:';
+    const GOAL = 100;
+    const GRAVITY = 0.2;
+    const PARTICLE_RADIUS = 1.5;
+    const SPAWN_INTERVAL = 4;
+    const RESTITUTION = 0.35;
+    const PARTICLE_RESTITUTION = 0.3;
+    const WALL_BOUNCE = 0.25;
+    const BASE_SPEED = 0.5;
+    const LINE_WIDTH = 3;
+    const LINE_HIT_RADIUS = LINE_WIDTH / 2 + PARTICLE_RADIUS;
+    const PHYSICS_SUBSTEPS = 4;
+    const DRAW_BUDGET = 200;
+    const FLOOR_Y = H - 18;
+    const DROPPER_X = W / 2;
+    const DROPPER_Y = 14;
+
+    const PARTICLE_COLORS = {
+      white: '#ffffff',
+      purple: '#b87aff',
+      red: '#ff5555',
+    };
+
+    const GATE_STYLES = {
+      purple: { bg: '#5a3d8a', text: '#d4b8ff' },
+      red: { bg: '#8a3030', text: '#ffb8b8' },
+    };
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    canvas.width = W * PIXEL_SCALE;
+    canvas.height = H * PIXEL_SCALE;
+    ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+
+    const uiSpeed = document.getElementById('ui-speed');
+    const uiPx = document.getElementById('ui-px');
+    const uiLevel = document.getElementById('ui-level');
+    const uiEdit = document.getElementById('ui-edit');
+    const uiPause = document.getElementById('ui-pause');
+    const winOverlay = document.getElementById('win-overlay');
+    const restartBtn = document.getElementById('restart-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const prevLevelBtn = document.getElementById('prev-level-btn');
+    const nextLevelBtn = document.getElementById('next-level-btn');
+    const pauseBtn = document.getElementById('pause-btn');
+    const gravityBtn = document.getElementById('gravity-btn');
+    const creatorBtn = document.getElementById('creator-btn');
+    const creatorTools = document.getElementById('creator-tools');
+    const creatorClearBtn = document.getElementById('creator-clear');
+    const creatorToolBtns = document.querySelectorAll('.ctool');
+    const hintEl = document.getElementById('hint');
+    const speedBtns = document.querySelectorAll('.speed-btn');
+
+    const LEVELS = [
+      { cups: [{ cupX: 310, cupY: FLOOR_Y - 2, facing: 'up' }], label: 'level 1' },
+      {
+        cups: [
+          { cupX: 70, cupY: FLOOR_Y - 2, facing: 'up' },
+          { cupX: 310, cupY: FLOOR_Y - 2, facing: 'up' },
+        ],
+        label: 'level 2',
+      },
+      {
+        cups: [
+          { cupX: 200, cupY: FLOOR_Y - 2, facing: 'up' },
+          { cupX: 200, cupY: FLOOR_Y - 60, facing: 'up' },
+        ],
+        label: 'level 3',
+      },
+      {
+        cups: [{ cupX: 310, cupY: FLOOR_Y - 48, facing: 'down' }],
+        label: 'level 4',
+        gravitySwitch: true,
+      },
+      {
+        cups: [
+          { cupX: 48, cupY: 162, facing: 'up' },
+          { cupX: 352, cupY: 162, facing: 'up' },
+        ],
+        label: 'level 5',
+        staticLines: [
+          { x1: 48, y1: 162, x2: 200, y2: 222 },
+          { x1: 200, y1: 222, x2: 352, y2: 162 },
+        ],
+      },
+      {
+        cups: [{ cupX: 200, cupY: FLOOR_Y - 2, facing: 'up', goal: 1000, big: true }],
+        label: 'level 6',
+        gates: [
+          { x: 108, y: 102, w: 30, h: 16, mult: 5, color: 'purple' },
+          { x: 262, y: 158, w: 30, h: 16, mult: 2, color: 'red' },
+        ],
+      },
+      {
+        cups: [
+          { cupX: 70, cupY: FLOOR_Y - 2, facing: 'up' },
+          { cupX: 330, cupY: FLOOR_Y - 2, facing: 'up' },
+        ],
+        label: 'level 7',
+        gates: [
+          { x: 42, y: 118, w: 28, h: 14, mult: 4, color: 'purple' },
+          { x: 318, y: 118, w: 28, h: 14, mult: 3, color: 'red' },
+        ],
+      },
+      {
+        cups: [{ cupX: 200, cupY: FLOOR_Y - 2, facing: 'up' }],
+        label: 'level 8',
+        staticLines: [
+          { x1: 168, y1: 48, x2: 108, y2: 248 },
+          { x1: 232, y1: 48, x2: 292, y2: 248 },
+        ],
+      },
+      {
+        cups: [
+          { cupX: 70, cupY: 58, facing: 'down' },
+          { cupX: 330, cupY: FLOOR_Y - 2, facing: 'up' },
+        ],
+        label: 'level 9',
+        gravitySwitch: true,
+      },
+      {
+        cups: [{ cupX: 345, cupY: 195, facing: 'left' }],
+        label: 'level 10',
+        staticLines: [
+          { x1: 95, y1: 208, x2: 328, y2: 208 },
+        ],
+      },
+      {
+        cups: [
+          { cupX: 48, cupY: 162, facing: 'up' },
+          { cupX: 352, cupY: 162, facing: 'up' },
+        ],
+        label: 'level 11',
+        staticLines: [
+          { x1: 48, y1: 162, x2: 200, y2: 222 },
+          { x1: 200, y1: 222, x2: 352, y2: 162 },
+        ],
+        gates: [
+          { x: 148, y: 92, w: 28, h: 14, mult: 5, color: 'purple' },
+          { x: 238, y: 128, w: 28, h: 14, mult: 2, color: 'red' },
+        ],
+      },
+    ];
+
+    let customLevel = {
+      label: 'creator',
+      cups: [],
+      staticWalls: [],
+      defaultGoal: 100,
+    };
+
+    let level = 0;
+    let creatorMode = false;
+    let creatorTool = 'wall';
+    let cupScores = [];
+    let particles = [];
+    let strokes = [];
+    let drawnPixelKeys = new Set();
+    let drawing = false;
+    let currentStroke = null;
+    let spawnTimer = 0;
+    let frame = 0;
+    let paused = false;
+    let speedMultiplier = 1;
+    let gravityFlipped = false;
+    let lastTime = performance.now();
+
+    let audioCtx = null;
+    let musicGain = null;
+    let sfxGain = null;
+    let musicGraphReady = false;
+    let audioUnlocked = false;
+    let musicVolumePercent = 100;
+
+    const bgMusic = document.getElementById('bg-music');
+    const musicVolumeSlider = document.getElementById('music-volume');
+    const musicVolumeLabel = document.getElementById('music-volume-label');
+
+    function setupMusicGraph() {
+      if (!CAN_WEB_MUSIC_BOOST || musicGraphReady || !audioCtx || audioCtx.state !== 'running') {
+        return;
+      }
+
+      try {
+        const musicSource = audioCtx.createMediaElementSource(bgMusic);
+        musicGain = audioCtx.createGain();
+        musicSource.connect(musicGain);
+        musicGain.connect(audioCtx.destination);
+        musicGraphReady = true;
+        bgMusic.volume = 1;
+        setMusicVolume(musicVolumePercent);
+      } catch (_) {
+        musicGraphReady = false;
+      }
+    }
+
+    async function unlockAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        sfxGain = audioCtx.createGain();
+        sfxGain.gain.value = 0.45;
+        sfxGain.connect(audioCtx.destination);
+      }
+
+      if (audioCtx.state === 'suspended') {
+        try { await audioCtx.resume(); } catch (_) { /* ignore */ }
+      }
+
+      if (audioCtx.state === 'running') {
+        if (CAN_WEB_MUSIC_BOOST) setupMusicGraph();
+        audioUnlocked = true;
+        return true;
+      }
+      return false;
+    }
+
+    async function startMusic() {
+      bgMusic.loop = true;
+      bgMusic.muted = false;
+      setMusicVolume(musicVolumePercent);
+      try {
+        if (bgMusic.paused) await bgMusic.play();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function unlockAndPlay() {
+      await startMusic();
+      await unlockAudio();
+    }
+
+    function setMusicVolume(percent) {
+      musicVolumePercent = percent;
+      if (musicGain && musicGraphReady && CAN_WEB_MUSIC_BOOST) {
+        musicGain.gain.value = percent / 100;
+        bgMusic.volume = 1;
+      } else {
+        bgMusic.volume = Math.min(1, percent / 100);
+      }
+      musicVolumeLabel.textContent = `${percent}%`;
+      musicVolumeSlider.value = String(percent);
+    }
+
+    function playPlopSound() {
+      if (!audioCtx || !sfxGain) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220 + Math.random() * 50, t);
+      osc.frequency.exponentialRampToValueAtTime(80, t + 0.06);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.exponentialRampToValueAtTime(0.15, t + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      osc.connect(gain);
+      gain.connect(sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    }
+
+    async function playPlop() {
+      try {
+        await unlockAudio();
+        playPlopSound();
+      } catch (_) { /* ignore */ }
+    }
+
+    function getActiveLevel() {
+      return creatorMode ? customLevel : LEVELS[level];
+    }
+
+    function getCupGoal(cup, lvl) {
+      return cup.goal ?? lvl.defaultGoal ?? GOAL;
+    }
+
+    function loadCustomLevel() {
+      try {
+        const saved = localStorage.getItem('saltSaltCustom');
+        if (saved) customLevel = JSON.parse(saved);
+      } catch (_) { /* ignore */ }
+    }
+
+    function saveCustomLevel() {
+      localStorage.setItem('saltSaltCustom', JSON.stringify(customLevel));
+    }
+
+    function resetLevel(lv) {
+      creatorMode = false;
+      creatorTools.style.display = 'none';
+      creatorBtn.classList.remove('active');
+      level = lv;
+      const lvl = LEVELS[lv];
+      cupScores = lvl.cups.map(() => 0);
+      particles = [];
+      strokes = [];
+      resetDrawBudget();
+      currentStroke = null;
+      spawnTimer = 0;
+      gravityFlipped = false;
+      updateLevelButtons();
+      updateGravityButton();
+      updateHint();
+    }
+
+    function resetCreatorPlay() {
+      cupScores = customLevel.cups.map(() => 0);
+      particles = [];
+      strokes = [];
+      resetDrawBudget();
+      currentStroke = null;
+      drawing = false;
+      spawnTimer = 0;
+    }
+
+    function enterCreator() {
+      creatorMode = true;
+      creatorTool = 'wall';
+      creatorBtn.classList.add('active');
+      creatorTools.style.display = 'flex';
+      loadCustomLevel();
+      cupScores = customLevel.cups.map(() => 0);
+      particles = [];
+      strokes = [];
+      resetDrawBudget();
+      currentStroke = null;
+      creatorStroke = null;
+      spawnTimer = 0;
+      updateCreatorTools();
+      updateLevelButtons();
+      updateGravityButton();
+      updateHint();
+    }
+
+    function exitCreator() {
+      creatorMode = false;
+      creatorBtn.classList.remove('active');
+      creatorTools.style.display = 'none';
+      resetLevel(level);
+    }
+
+    function updateCreatorTools() {
+      creatorToolBtns.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tool === creatorTool);
+      });
+    }
+
+    function updateHint() {
+      if (creatorMode) {
+        if (creatorTool === 'wall') hintEl.textContent = 'Creator: draw permanent walls. Switch to Place Cup or Play Test.';
+        else if (creatorTool === 'cup') hintEl.textContent = 'Creator: click to place cups facing up.';
+        else hintEl.textContent = 'Creator: play test — 200 pixels to draw. Fill every cup with 100 salt.';
+        return;
+      }
+      hintEl.textContent = 'You have 200 pixels to draw each level. Guide salt into every cup to win.';
+    }
+
+    function resetGame() {
+      winOverlay.classList.remove('show');
+      resetLevel(0);
+    }
+
+    function resetDrawing() {
+      const lvl = getActiveLevel();
+      cupScores = lvl.cups.map(() => 0);
+      particles = [];
+      strokes = [];
+      resetDrawBudget();
+      currentStroke = null;
+      drawing = false;
+      spawnTimer = 0;
+      gravityFlipped = false;
+      updateGravityButton();
+    }
+
+    function goToLevel(lv) {
+      winOverlay.classList.remove('show');
+      if (creatorMode) exitCreator();
+      resetLevel(Math.max(0, Math.min(LEVELS.length - 1, lv)));
+    }
+
+    function updateLevelButtons() {
+      if (creatorMode) {
+        prevLevelBtn.disabled = true;
+        nextLevelBtn.disabled = true;
+        return;
+      }
+      prevLevelBtn.disabled = level <= 0;
+      nextLevelBtn.disabled = level >= LEVELS.length - 1;
+    }
+
+    function hasGravitySwitch() {
+      return !creatorMode && !!LEVELS[level].gravitySwitch;
+    }
+
+    function updateGravityButton() {
+      const show = hasGravitySwitch();
+      gravityBtn.style.display = show ? '' : 'none';
+      gravityBtn.classList.toggle('active', gravityFlipped);
+      gravityBtn.textContent = gravityFlipped ? 'Gravity: Up' : 'Flip Gravity';
+    }
+
+    function toggleGravity() {
+      if (!hasGravitySwitch()) return;
+      gravityFlipped = !gravityFlipped;
+      updateGravityButton();
+    }
+
+    function currentGravity() {
+      if (hasGravitySwitch() && gravityFlipped) return -GRAVITY;
+      return GRAVITY;
+    }
+
+    function setSpeed(mult) {
+      speedMultiplier = mult;
+      speedBtns.forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.speed) === mult);
+      });
+    }
+
+    function setPaused(value) {
+      paused = value;
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+      lastTime = performance.now();
+    }
+
+    function resetDrawBudget() {
+      drawnPixelKeys = new Set();
+    }
+
+    function pixelsRemaining() {
+      return Math.max(0, DRAW_BUDGET - drawnPixelKeys.size);
+    }
+
+    function usesDrawBudget() {
+      return !creatorMode || creatorTool === 'play';
+    }
+
+    function collectLinePixels(x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.01) return [];
+      const steps = Math.max(1, Math.ceil(len));
+      const pixels = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        pixels.push({
+          x: Math.round(x1 + dx * t),
+          y: Math.round(y1 + dy * t),
+        });
+      }
+      return pixels;
+    }
+
+    function tryConsumePixels(x1, y1, x2, y2) {
+      if (drawnPixelKeys.size >= DRAW_BUDGET) return 0;
+      let added = 0;
+      for (const { x, y } of collectLinePixels(x1, y1, x2, y2)) {
+        if (drawnPixelKeys.size >= DRAW_BUDGET) break;
+        const key = `${x},${y}`;
+        if (drawnPixelKeys.has(key)) continue;
+        drawnPixelKeys.add(key);
+        added++;
+      }
+      return added;
+    }
+
+    function trimLoopClosure(points) {
+      if (points.length < 3) return points;
+      const first = points[0];
+      let end = points.length - 1;
+      while (end > 1 && Math.hypot(points[end].x - first.x, points[end].y - first.y) < LINE_WIDTH + 3) {
+        end--;
+      }
+      return points.slice(0, end + 1);
+    }
+
+    function strokeToSegments(stroke) {
+      const segs = [];
+      const pts = stroke.points;
+      for (let i = 1; i < pts.length; i++) {
+        segs.push({ x1: pts[i - 1].x, y1: pts[i - 1].y, x2: pts[i].x, y2: pts[i].y });
+      }
+      return segs;
+    }
+
+    function getCollisionSegments() {
+      const segs = [];
+      for (const stroke of strokes) segs.push(...strokeToSegments(stroke));
+      return segs;
+    }
+
+    function getPermanentWallSegments() {
+      const segs = [];
+      const lvl = getActiveLevel();
+      if (lvl.staticWalls) {
+        for (const wall of lvl.staticWalls) segs.push(...strokeToSegments(wall));
+      }
+      return segs;
+    }
+
+    function getCupFacing(cup) {
+      if (cup.facing) return cup.facing;
+      if (cup.inverted) return 'down';
+      return 'up';
+    }
+
+    function cupBounds(cup) {
+      const cx = cup.cupX;
+      const cy = cup.cupY;
+      const facing = getCupFacing(cup);
+
+      if (cup.big) {
+        return {
+          left: cx - 27, right: cx + 27,
+          top: cy - 33, bottom: cy + 6,
+          innerLeft: cx - 19, innerRight: cx + 19,
+          innerTop: cy - 20, innerBottom: cy + 2,
+          cx, cy, facing: 'up', big: true,
+        };
+      }
+
+      if (facing === 'down') {
+        return {
+          left: cx - 16, right: cx + 16,
+          top: cy - 18, bottom: cy + 2,
+          innerLeft: cx - 10, innerRight: cx + 10,
+          innerTop: cy - 16, innerBottom: cy - 4,
+          cx, cy, facing,
+        };
+      }
+      if (facing === 'left') {
+        return {
+          left: cx - 20, right: cx + 12,
+          top: cy - 16, bottom: cy + 16,
+          innerLeft: cx - 10, innerRight: cx + 4,
+          innerTop: cy - 10, innerBottom: cy + 10,
+          cx, cy, facing,
+        };
+      }
+      if (facing === 'right') {
+        return {
+          left: cx - 12, right: cx + 20,
+          top: cy - 16, bottom: cy + 16,
+          innerLeft: cx - 4, innerRight: cx + 10,
+          innerTop: cy - 10, innerBottom: cy + 10,
+          cx, cy, facing,
+        };
+      }
+
+      return {
+        left: cx - 18, right: cx + 18,
+        top: cy - 22, bottom: cy + 4,
+        innerLeft: cx - 12, innerRight: cx + 12,
+        innerTop: cy - 10, innerBottom: cy + 1,
+        cx, cy, facing: 'up',
+      };
+    }
+
+    function particleInsideCup(p, bounds) {
+      return p.x > bounds.innerLeft && p.x < bounds.innerRight &&
+        p.y > bounds.innerTop && p.y < bounds.innerBottom;
+    }
+
+    function particleEnteringFromOpening(p, bounds) {
+      const minSpeed = 0.14;
+      const dominance = 1.35;
+
+      if (bounds.facing === 'down') {
+        return p.vy < -minSpeed && Math.abs(p.vy) > Math.abs(p.vx) * dominance;
+      }
+      if (bounds.facing === 'left') {
+        return p.vx > minSpeed && p.vx > Math.abs(p.vy) * dominance;
+      }
+      if (bounds.facing === 'right') {
+        return p.vx < -minSpeed && Math.abs(p.vx) > Math.abs(p.vy) * dominance;
+      }
+
+      return p.vy > minSpeed && p.vy > Math.abs(p.vx) * dominance;
+    }
+
+    function particleInCup(p, bounds) {
+      return particleInsideCup(p, bounds) && particleEnteringFromOpening(p, bounds);
+    }
+
+    function getLevelStaticSegments() {
+      const segs = [...getPermanentWallSegments()];
+      const lvl = getActiveLevel();
+      if (lvl.staticLines) {
+        for (const ln of lvl.staticLines) {
+          segs.push({ x1: ln.x1, y1: ln.y1, x2: ln.x2, y2: ln.y2 });
+        }
+      }
+      if (!creatorMode || creatorTool === 'play') {
+        for (const seg of floorSegments()) {
+          segs.push({ x1: seg[0], y1: seg[1], x2: seg[2], y2: seg[3] });
+        }
+      }
+      return segs;
+    }
+
+    function levelComplete() {
+      const lvl = getActiveLevel();
+      return lvl.cups.every((cup, i) => cupScores[i] >= getCupGoal(cup, lvl));
+    }
+
+    function canRunPhysics() {
+      if (!creatorMode) return true;
+      return creatorTool === 'play';
+    }
+
+    function spawnParticle() {
+      particles.push({
+        x: DROPPER_X + (Math.random() - 0.5) * 4,
+        y: DROPPER_Y + 10,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: 0.5,
+        alive: true,
+        color: 'white',
+      });
+    }
+
+    function processGates() {
+      const gates = getActiveLevel().gates;
+      if (!gates) return;
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        if (!p.alive) continue;
+        const pColor = p.color || 'white';
+
+        for (const gate of gates) {
+          if (pColor === gate.color) continue;
+
+          if (p.x > gate.x && p.x < gate.x + gate.w && p.y > gate.y && p.y < gate.y + gate.h) {
+            p.alive = false;
+            const count = gate.mult || 5;
+            for (let k = 0; k < count; k++) {
+              particles.push({
+                x: p.x + (k - count / 2) * 2.5,
+                y: p.y + (k % 2) * 2,
+                vx: p.vx + (Math.random() - 0.5) * 0.5,
+                vy: p.vy + (Math.random() - 0.5) * 0.3,
+                alive: true,
+                color: gate.color,
+              });
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    function distPointToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len2 = dx * dx + dy * dy;
+      if (len2 === 0) {
+        return { dist: Math.hypot(px - x1, py - y1), closestX: x1, closestY: y1 };
+      }
+      let t = ((px - x1) * dx + (py - y1) * dy) / len2;
+      t = Math.max(0, Math.min(1, t));
+      const closestX = x1 + t * dx;
+      const closestY = y1 + t * dy;
+      return {
+        dist: Math.hypot(px - closestX, py - closestY),
+        closestX,
+        closestY,
+      };
+    }
+
+    function collideLine(p, x1, y1, x2, y2) {
+      const result = distPointToSegment(p.x, p.y, x1, y1, x2, y2);
+      if (result.dist >= LINE_HIT_RADIUS) return false;
+
+      let nx = p.x - result.closestX;
+      let ny = p.y - result.closestY;
+      const nlen = Math.hypot(nx, ny);
+      if (nlen < 0.001) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        nx = -dy / len;
+        ny = dx / len;
+        if (ny > 0) { nx = -nx; ny = -ny; }
+      } else {
+        nx /= nlen;
+        ny /= nlen;
+      }
+
+      const overlap = LINE_HIT_RADIUS - result.dist;
+      p.x += nx * overlap;
+      p.y += ny * overlap;
+
+      const vdot = p.vx * nx + p.vy * ny;
+      if (vdot < 0) {
+        p.vx -= (1 + RESTITUTION) * vdot * nx;
+        p.vy -= (1 + RESTITUTION) * vdot * ny;
+      }
+      p.vx *= 0.85;
+      p.vy *= 0.85;
+      return true;
+    }
+
+    function collideParticles() {
+      const minDist = PARTICLE_RADIUS * 2;
+      const minDist2 = minDist * minDist;
+
+      for (let i = 0; i < particles.length; i++) {
+        const a = particles[i];
+        if (!a.alive) continue;
+
+        for (let j = i + 1; j < particles.length; j++) {
+          const b = particles[j];
+          if (!b.alive) continue;
+
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist2 = dx * dx + dy * dy;
+          if (dist2 >= minDist2 || dist2 < 0.0001) continue;
+
+          const dist = Math.sqrt(dist2);
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+
+          a.x -= nx * overlap * 0.5;
+          a.y -= ny * overlap * 0.5;
+          b.x += nx * overlap * 0.5;
+          b.y += ny * overlap * 0.5;
+
+          const dvx = a.vx - b.vx;
+          const dvy = a.vy - b.vy;
+          const vdn = dvx * nx + dvy * ny;
+          if (vdn > 0) {
+            const impulse = (1 + PARTICLE_RESTITUTION) * vdn * 0.5;
+            a.vx -= impulse * nx;
+            a.vy -= impulse * ny;
+            b.vx += impulse * nx;
+            b.vy += impulse * ny;
+          }
+        }
+      }
+    }
+
+    function floorSegments() {
+      const gap = 50;
+      const leftEnd = DROPPER_X - gap / 2;
+      const rightStart = DROPPER_X + gap / 2;
+      return [
+        [0, FLOOR_Y, leftEnd, FLOOR_Y],
+        [rightStart, FLOOR_Y, W, FLOOR_Y],
+      ];
+    }
+
+    function updateParticles(dt) {
+      const lvl = getActiveLevel();
+      const cups = lvl.cups;
+      const allLines = [...getCollisionSegments(), ...getLevelStaticSegments()];
+      const subDt = dt / PHYSICS_SUBSTEPS;
+
+      for (const p of particles) {
+        if (!p.alive) continue;
+
+        for (let step = 0; step < PHYSICS_SUBSTEPS; step++) {
+          p.vy += currentGravity() * subDt;
+          p.vx *= Math.pow(0.998, subDt);
+          p.x += p.vx * subDt;
+          p.y += p.vy * subDt;
+
+          if (p.x < PARTICLE_RADIUS) { p.x = PARTICLE_RADIUS; p.vx *= -WALL_BOUNCE; }
+          if (p.x > W - PARTICLE_RADIUS) { p.x = W - PARTICLE_RADIUS; p.vx *= -WALL_BOUNCE; }
+          if (p.y < PARTICLE_RADIUS) { p.y = PARTICLE_RADIUS; p.vy *= -WALL_BOUNCE; }
+          if (p.y > H - PARTICLE_RADIUS) { p.y = H - PARTICLE_RADIUS; p.vy *= -WALL_BOUNCE; }
+
+          for (const ln of allLines) {
+            collideLine(p, ln.x1, ln.y1, ln.x2, ln.y2);
+          }
+        }
+      }
+
+      collideParticles();
+      processGates();
+
+      for (const p of particles) {
+        if (!p.alive) continue;
+
+        for (let i = 0; i < cups.length; i++) {
+          const bounds = cupBounds(cups[i]);
+          if (particleInCup(p, bounds)) {
+            p.alive = false;
+            const goal = getCupGoal(cups[i], lvl);
+            if (cupScores[i] < goal) {
+              cupScores[i]++;
+              playPlop();
+            }
+            break;
+          }
+        }
+
+      }
+
+      if (levelComplete()) {
+        if (creatorMode) {
+          resetCreatorPlay();
+          return;
+        }
+        if (level < LEVELS.length - 1) {
+          resetLevel(level + 1);
+        } else {
+          winOverlay.classList.add('show');
+        }
+        return;
+      }
+
+      if (frame % 120 === 0) {
+        particles = particles.filter((p) => p.alive);
+      }
+    }
+
+    function drawPixelText(text, x, y, color = '#fff', size = 8) {
+      ctx.fillStyle = color;
+      ctx.font = `bold ${size}px "Courier New", monospace`;
+      ctx.textBaseline = 'top';
+      const w = ctx.measureText(text).width;
+      ctx.fillText(text, Math.round(x - w / 2), Math.round(y));
+    }
+
+    function drawDropper() {
+      ctx.fillStyle = '#d4c4a0';
+      ctx.fillRect(DROPPER_X - 14, 4, 28, 10);
+      ctx.fillStyle = '#2d5a27';
+      ctx.fillRect(DROPPER_X - 4, 14, 8, 4);
+
+      drawPixelText('salt', DROPPER_X - 52, 6);
+      drawPixelText('salt', DROPPER_X + 36, 6);
+    }
+
+    function drawCupFill(innerLeft, innerRight, innerTop, innerBottom, cupScore, goal, fillFromTop, fillFromLeft, fillFromRight) {
+      const innerW = innerRight - innerLeft;
+      const innerH = innerBottom - innerTop;
+      const fillRatio = Math.min(cupScore / goal, 1);
+      if (fillRatio <= 0) return fillRatio;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(innerLeft, innerTop, innerW, innerH);
+      ctx.clip();
+
+      const specks = Math.min(cupScore, 40);
+
+      if (fillFromLeft) {
+        const fillRight = innerLeft + innerW * fillRatio;
+        ctx.fillStyle = '#d8d8d0';
+        ctx.fillRect(innerLeft, innerTop, fillRight - innerLeft + 1, innerH);
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < specks; i++) {
+          const band = fillRight - innerLeft - 2;
+          const sx = innerLeft + 1 + (i * 7) % Math.max(1, band);
+          const sy = innerTop + 1 + (i * 11 + cupScore * 3) % (innerH - 3);
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+      } else if (fillFromRight) {
+        const fillLeft = innerRight - innerW * fillRatio;
+        ctx.fillStyle = '#d8d8d0';
+        ctx.fillRect(fillLeft, innerTop, innerRight - fillLeft + 1, innerH);
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < specks; i++) {
+          const band = innerRight - fillLeft - 2;
+          const sx = fillLeft + 1 + (i * 7) % Math.max(1, band);
+          const sy = innerTop + 1 + (i * 11 + cupScore * 3) % (innerH - 3);
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+      } else if (fillFromTop) {
+        const fillBottom = innerTop + innerH * fillRatio;
+        ctx.fillStyle = '#d8d8d0';
+        ctx.fillRect(innerLeft, innerTop, innerW, fillBottom - innerTop + 1);
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < specks; i++) {
+          const sx = innerLeft + 1 + (i * 11 + cupScore * 3) % (innerW - 3);
+          const band = fillBottom - innerTop - 2;
+          const sy = innerTop + 1 + (i * 7) % Math.max(1, band);
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+        if (fillRatio >= 1) {
+          ctx.fillRect(innerLeft, fillBottom - 3, innerW, 3);
+        }
+      } else {
+        const fillTop = innerBottom - innerH * fillRatio;
+        ctx.fillStyle = '#d8d8d0';
+        ctx.fillRect(innerLeft, fillTop, innerW, innerBottom - fillTop + 1);
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < specks; i++) {
+          const sx = innerLeft + 1 + (i * 11 + cupScore * 3) % (innerW - 3);
+          const band = innerBottom - fillTop - 2;
+          const sy = fillTop + 1 + (i * 7) % Math.max(1, band);
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+        if (fillRatio >= 1) {
+          ctx.fillRect(innerLeft, innerTop, innerW, 3);
+        }
+      }
+
+      ctx.restore();
+      return fillRatio;
+    }
+
+    function drawCupScore(cx, cy, cupScore, fillRatio, textY) {
+      ctx.font = 'bold 10px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = fillRatio > 0.45 ? '#2b6cb0' : '#63b3ed';
+      ctx.fillText(String(cupScore), Math.round(cx), Math.round(textY));
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    function drawSingleCup(cup, cupScore, goal) {
+      const cx = cup.cupX;
+      const cy = cup.cupY;
+      const facing = getCupFacing(cup);
+
+      if (cup.big) {
+        const cupLeft = cx - 24;
+        const cupTop = cy - 30;
+        const cupW = 48;
+        const innerLeft = cupLeft + 4;
+        const innerRight = cupLeft + cupW - 4;
+        const innerTop = cy - 26;
+        const innerBottom = cy + 2;
+
+        ctx.fillStyle = '#4a5568';
+        ctx.fillRect(cupLeft, cupTop, cupW, 34);
+        const fillRatio = drawCupFill(innerLeft, innerRight, innerTop, innerBottom, cupScore, goal, false);
+        ctx.fillStyle = '#718096';
+        ctx.fillRect(cx - 27, cy - 33, 54, 5);
+        ctx.fillStyle = '#4a5568';
+        ctx.fillRect(cx + 20, cy - 20, 10, 18);
+        ctx.fillRect(cx + 28, cy - 14, 5, 10);
+        drawCupScore(cx, cy, cupScore, fillRatio, fillRatio > 0.55 ? cy - 22 : cy - 10);
+        return;
+      }
+
+      if (facing === 'left') {
+        const innerLeft = cx - 16;
+        const innerRight = cx + 8;
+        const innerTop = cy - 13;
+        const innerBottom = cy + 13;
+
+        ctx.fillStyle = '#4a5568';
+        ctx.fillRect(cx - 8, cy - 16, 24, 32);
+        const fillRatio = drawCupFill(innerLeft, innerRight, innerTop, innerBottom, cupScore, goal, false, true);
+        ctx.fillStyle = '#718096';
+        ctx.fillRect(cx - 22, cy - 18, 4, 36);
+        ctx.fillStyle = '#4a5568';
+        ctx.fillRect(cx + 14, cy - 8, 8, 4);
+        ctx.fillRect(cx + 18, cy - 10, 4, 8);
+        drawCupScore(cx, cy, cupScore, fillRatio, fillRatio > 0.55 ? cx - 2 : cx + 2);
+        return;
+      }
+
+      if (facing === 'right') {
+        const innerLeft = cx - 8;
+        const innerRight = cx + 16;
+        const innerTop = cy - 13;
+        const innerBottom = cy + 13;
+
+        ctx.fillStyle = '#4a5568';
+        ctx.fillRect(cx - 16, cy - 16, 24, 32);
+        const fillRatio = drawCupFill(innerLeft, innerRight, innerTop, innerBottom, cupScore, goal, false, false, true);
+        ctx.fillStyle = '#718096';
+        ctx.fillRect(cx + 18, cy - 18, 4, 36);
+        ctx.fillStyle = '#4a5568';
+        ctx.fillRect(cx - 22, cy - 8, 8, 4);
+        ctx.fillRect(cx - 22, cy - 10, 4, 8);
+        drawCupScore(cx, cy, cupScore, fillRatio, fillRatio > 0.55 ? cx + 2 : cx - 2);
+        return;
+      }
+
+      if (facing === 'down') {
+        const cupLeft = cx - 16;
+        const cupTop = cy - 20;
+        const cupW = 32;
+        const cupH = 22;
+        const innerLeft = cupLeft + 3;
+        const innerRight = cupLeft + cupW - 3;
+        const innerTop = cy - 17;
+        const innerBottom = cy + 1;
+
+        ctx.fillStyle = '#4a5568';
+        ctx.fillRect(cupLeft, cupTop, cupW, cupH);
+
+        const fillRatio = drawCupFill(innerLeft, innerRight, innerTop, innerBottom, cupScore, goal, true);
+
+        ctx.fillStyle = '#718096';
+        ctx.fillRect(cx - 18, cy + 2, 36, 4);
+        ctx.fillStyle = '#4a5568';
+        ctx.fillRect(cx - 22, cy - 12, 8, 14);
+        ctx.fillRect(cx - 26, cy - 8, 4, 8);
+
+        drawCupScore(cx, cy, cupScore, fillRatio, fillRatio > 0.55 ? cy - 6 : cy - 12);
+        return;
+      }
+
+      const cupLeft = cx - 16;
+      const cupTop = cy - 20;
+      const cupW = 32;
+      const cupH = 22;
+      const innerLeft = cupLeft + 3;
+      const innerRight = cupLeft + cupW - 3;
+      const innerBottom = cy + 1;
+      const innerTop = cy - 17;
+
+      ctx.fillStyle = '#4a5568';
+      ctx.fillRect(cupLeft, cupTop, cupW, cupH);
+
+      const fillRatio = drawCupFill(innerLeft, innerRight, innerTop, innerBottom, cupScore, goal, false);
+
+      ctx.fillStyle = '#718096';
+      ctx.fillRect(cx - 18, cy - 22, 36, 4);
+      ctx.fillStyle = '#4a5568';
+      ctx.fillRect(cx + 14, cy - 14, 8, 14);
+      ctx.fillRect(cx + 20, cy - 10, 4, 8);
+
+      drawCupScore(cx, cy, cupScore, fillRatio, fillRatio > 0.55 ? cy - 16 : cy - 8);
+    }
+
+    function drawStaticLines(lines, color) {
+      if (!lines) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'square';
+      for (const ln of lines) {
+        ctx.beginPath();
+        ctx.moveTo(ln.x1, ln.y1);
+        ctx.lineTo(ln.x2, ln.y2);
+        ctx.stroke();
+      }
+    }
+
+    function drawPermanentWalls() {
+      const lvl = getActiveLevel();
+      if (!lvl.staticWalls || !lvl.staticWalls.length) return;
+      const stamped = new Set();
+      ctx.fillStyle = '#8b4040';
+      for (const wall of lvl.staticWalls) {
+        drawStroke(wall.points, stamped);
+      }
+    }
+
+    function drawGates() {
+      const gates = getActiveLevel().gates;
+      if (!gates) return;
+      for (const gate of gates) {
+        const style = GATE_STYLES[gate.color] || GATE_STYLES.purple;
+        const mult = gate.mult || 5;
+        ctx.fillStyle = style.bg;
+        ctx.fillRect(gate.x, gate.y, gate.w, gate.h);
+        drawPixelText(`${mult}x`, gate.x + gate.w / 2, gate.y + 3, style.text, 9);
+      }
+    }
+
+    function drawLevelGeometry() {
+      drawStaticLines(getActiveLevel().staticLines, '#6b2020');
+    }
+
+    function drawCups() {
+      const lvl = getActiveLevel();
+      for (let i = 0; i < lvl.cups.length; i++) {
+        drawSingleCup(lvl.cups[i], cupScores[i], getCupGoal(lvl.cups[i], lvl));
+      }
+    }
+
+    function drawFloor() {
+      ctx.strokeStyle = '#6b2020';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'square';
+      for (const seg of floorSegments()) {
+        ctx.beginPath();
+        ctx.moveTo(seg[0], seg[1]);
+        ctx.lineTo(seg[2], seg[3]);
+        ctx.stroke();
+      }
+    }
+
+    function drawStiffLine(x1, y1, x2, y2, stamp) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.01) return;
+
+      const steps = Math.max(1, Math.ceil(len));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        stamp(
+          Math.round(x1 + dx * t),
+          Math.round(y1 + dy * t)
+        );
+      }
+    }
+
+    function drawStroke(points, stamped) {
+      const half = Math.floor(LINE_WIDTH / 2);
+      const stamp = (x, y) => {
+        const key = `${x},${y}`;
+        if (stamped.has(key)) return;
+        stamped.add(key);
+        ctx.fillRect(x - half, y - half, LINE_WIDTH, LINE_WIDTH);
+      };
+
+      for (let i = 1; i < points.length; i++) {
+        drawStiffLine(
+          points[i - 1].x,
+          points[i - 1].y,
+          points[i].x,
+          points[i].y,
+          stamp
+        );
+      }
+    }
+
+    function drawLines() {
+      const stamped = new Set();
+      ctx.fillStyle = '#e8e0c8';
+
+      for (const stroke of strokes) {
+        drawStroke(stroke.points, stamped);
+      }
+      if (currentStroke && currentStroke.points.length > 1) {
+        drawStroke(currentStroke.points, stamped);
+      }
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        if (!p.alive) continue;
+        ctx.fillStyle = PARTICLE_COLORS[p.color || 'white'] || PARTICLE_COLORS.white;
+        ctx.fillRect(Math.floor(p.x), Math.floor(p.y), 2, 2);
+      }
+    }
+
+    function speedLabel() {
+      if (paused) return 'paused';
+      if (speedMultiplier === 0.5) return '0.5x';
+      if (speedMultiplier === 2) return '2x';
+      return '1x';
+    }
+
+    function drawUI() {
+      uiLevel.textContent = getActiveLevel().label;
+      uiSpeed.textContent = speedLabel();
+      uiSpeed.style.color = paused ? '#f6ad55' : '#a8d8a0';
+
+      if (usesDrawBudget()) {
+        const rem = pixelsRemaining();
+        uiPx.style.display = '';
+        uiPx.textContent = `${rem} px`;
+        uiPx.style.color = rem <= 30 ? '#f6ad55' : '#c8e8b0';
+      } else {
+        uiPx.style.display = 'none';
+      }
+
+      uiEdit.style.display = (creatorMode && creatorTool !== 'play') ? '' : 'none';
+      uiPause.classList.toggle('show', paused);
+    }
+
+    function draw() {
+      ctx.fillStyle = '#2d5a27';
+      ctx.fillRect(0, 0, W, H);
+
+      drawFloor();
+      drawLevelGeometry();
+      drawPermanentWalls();
+      drawGates();
+      drawDropper();
+      drawCups();
+      if (canRunPhysics() || !creatorMode) drawLines();
+      else drawCreatorStroke();
+      drawParticles();
+      drawUI();
+    }
+
+    function loop(now) {
+      const rawDt = Math.min((now - lastTime) / 16.67, 4);
+      lastTime = now;
+
+      if (!paused && canRunPhysics()) {
+        const dt = rawDt * BASE_SPEED * speedMultiplier;
+        frame++;
+        spawnTimer += dt;
+        while (spawnTimer >= SPAWN_INTERVAL) {
+          spawnTimer -= SPAWN_INTERVAL;
+          spawnParticle();
+        }
+        updateParticles(dt);
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function canvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = W / rect.width;
+      const scaleY = H / rect.height;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: Math.round((clientX - rect.left) * scaleX),
+        y: Math.round((clientY - rect.top) * scaleY),
+      };
+    }
+
+    let creatorStroke = null;
+
+    function drawCreatorStroke() {
+      if (!creatorStroke || creatorStroke.points.length < 2) return;
+      const stamped = new Set();
+      ctx.fillStyle = creatorTool === 'wall' ? '#8b4040' : '#e8e0c8';
+      drawStroke(creatorStroke.points, stamped);
+    }
+
+    function startDraw(e) {
+      e.preventDefault();
+      const pos = canvasPos(e);
+
+      if (creatorMode) {
+        if (creatorTool === 'cup') {
+          customLevel.cups.push({ cupX: pos.x, cupY: pos.y, facing: 'up' });
+          cupScores.push(0);
+          saveCustomLevel();
+          return;
+        }
+        if (creatorTool !== 'wall') return;
+        drawing = true;
+        creatorStroke = { points: [pos] };
+        return;
+      }
+
+      drawing = true;
+      currentStroke = { points: [pos] };
+    }
+
+    function moveDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const pos = canvasPos(e);
+
+      if (creatorMode && creatorTool === 'wall' && creatorStroke) {
+        const last = creatorStroke.points[creatorStroke.points.length - 1];
+        if (Math.hypot(pos.x - last.x, pos.y - last.y) > 2) {
+          creatorStroke.points.push(pos);
+        }
+        return;
+      }
+
+      if (!currentStroke) return;
+      if (usesDrawBudget() && pixelsRemaining() <= 0) return;
+
+      const last = currentStroke.points[currentStroke.points.length - 1];
+      if (Math.hypot(pos.x - last.x, pos.y - last.y) > 2) {
+        if (usesDrawBudget()) {
+          const before = drawnPixelKeys.size;
+          tryConsumePixels(last.x, last.y, pos.x, pos.y);
+          if (drawnPixelKeys.size > before) currentStroke.points.push(pos);
+        } else {
+          currentStroke.points.push(pos);
+        }
+      }
+    }
+
+    function endDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      drawing = false;
+
+      if (creatorMode && creatorTool === 'wall' && creatorStroke) {
+        let points = trimLoopClosure(creatorStroke.points);
+        if (points.length >= 2) {
+          customLevel.staticWalls.push({ points });
+          saveCustomLevel();
+        }
+        creatorStroke = null;
+        return;
+      }
+
+      if (!currentStroke) return;
+      let points = trimLoopClosure(currentStroke.points);
+      if (points.length >= 2) strokes.push({ points });
+      currentStroke = null;
+    }
+
+    bgMusic.addEventListener('canplaythrough', () => startMusic());
+    bgMusic.addEventListener('ended', () => startMusic());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) unlockAndPlay();
+    });
+
+    const unlockOnInteract = () => unlockAndPlay();
+    ['pointerdown', 'keydown', 'click', 'touchstart'].forEach((evt) => {
+      document.addEventListener(evt, unlockOnInteract, { passive: true });
+    });
+
+    musicVolumeSlider.addEventListener('input', () => {
+      setMusicVolume(Number(musicVolumeSlider.value));
+      unlockAndPlay();
+    });
+
+    setMusicVolume(musicVolumePercent);
+    bgMusic.addEventListener('error', () => {
+      musicVolumeLabel.textContent = 'no file';
+    });
+
+    startMusic();
+    setInterval(() => {
+      if (musicVolumePercent > 0 && bgMusic.paused) startMusic();
+    }, 1500);
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', endDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', moveDraw, { passive: false });
+    window.addEventListener('touchend', endDraw);
+
+    restartBtn.addEventListener('click', resetGame);
+    resetBtn.addEventListener('click', resetDrawing);
+    prevLevelBtn.addEventListener('click', () => goToLevel(level - 1));
+    nextLevelBtn.addEventListener('click', () => goToLevel(level + 1));
+    pauseBtn.addEventListener('click', () => setPaused(!paused));
+    speedBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setSpeed(Number(btn.dataset.speed)));
+    });
+    gravityBtn.addEventListener('click', toggleGravity);
+    creatorBtn.addEventListener('click', () => {
+      if (creatorMode) exitCreator();
+      else enterCreator();
+    });
+    creatorClearBtn.addEventListener('click', () => {
+      customLevel.cups = [];
+      customLevel.staticWalls = [];
+      saveCustomLevel();
+      resetCreatorPlay();
+    });
+    creatorToolBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        creatorTool = btn.dataset.tool;
+        updateCreatorTools();
+        updateHint();
+        if (creatorTool === 'play') resetCreatorPlay();
+      });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPaused(!paused);
+        return;
+      }
+      if (e.key === '[' || e.key === '-') {
+        setSpeed(0.5);
+        return;
+      }
+      if (e.key === ']' || e.key === '=' || e.key === '+') {
+        setSpeed(2);
+        return;
+      }
+      if (e.key === '1') {
+        setSpeed(1);
+        return;
+      }
+      if (e.key === 'g' || e.key === 'G') {
+        toggleGravity();
+      }
+    });
+
+    function resizeCanvas() {
+      const displayScale = Math.max(1, Math.floor(Math.min(
+        window.innerWidth / W,
+        (window.innerHeight - 120) / H,
+        3
+      )));
+      document.documentElement.style.setProperty('--game-scale', String(displayScale));
+      canvas.style.width = `${W * displayScale}px`;
+      canvas.style.height = `${H * displayScale}px`;
+    }
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    loadCustomLevel();
+    updateLevelButtons();
+    resetLevel(0);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
